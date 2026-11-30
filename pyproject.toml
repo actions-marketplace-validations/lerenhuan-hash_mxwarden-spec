@@ -1,0 +1,35 @@
+[build-system]
+requires = ["setuptools>=68.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "mxwarden-spec"
+version = "1.1.0"
+description = "Zero-dependency RFC 7208 SPF 10-lookup CI gate, DMARC alignment & RFC 5322 header auditor"
+readme = "README.md"
+license = { text = "MIT" }
+requires-python = ">=3.9"
+authors = [{ name = "MXWarden Engineering", email = "support@mxwarden.com" }]
+keywords = ["spf", "dmarc", "dkim", "email-deliverability", "dns", "rfc7208", "rfc7489", "bimi", "mta-sts"]
+classifiers = [
+    "Development Status :: 5 - Production/Stable",
+    "Intended Audience :: System Administrators",
+    "Intended Audience :: Developers",
+    "License :: OSI Approved :: MIT License",
+    "Programming Language :: Python :: 3",
+    "Topic :: Communications :: Email",
+    "Topic :: Internet :: Name Service (DNS)",
+    "Topic :: Security",
+]
+
+[project.urls]
+Homepage = "https://mxwarden.com"
+Documentation = "https://mxwarden.com/llms-full.txt"
+"Header X-Ray" = "https://mxwarden.com/#xray"
+"BIMI SVG Converter" = "https://mxwarden.com/tools/bimi-svg-tiny-ps-converter"
+
+[project.scripts]
+mxwarden-spec = "mxwarden_spec.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
