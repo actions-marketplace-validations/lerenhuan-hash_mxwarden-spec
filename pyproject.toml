@@ -24,6 +24,7 @@ classifiers = [
 
 [project.urls]
 Homepage = "https://mxwarden.com"
+Repository = "https://github.com/lerenhuan-hash/mxwarden-spec"
 Documentation = "https://mxwarden.com/llms-full.txt"
 "Header X-Ray" = "https://mxwarden.com/#xray"
 "BIMI SVG Converter" = "https://mxwarden.com/tools/bimi-svg-tiny-ps-converter"
