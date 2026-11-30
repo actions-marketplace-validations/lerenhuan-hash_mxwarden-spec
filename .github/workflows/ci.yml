@@ -19,3 +19,18 @@ jobs:
         run: python test_mxwarden_cli.py
       - name: Run Node.js zero-dependency ESM suite
         run: node npm/test.mjs
+      - name: Self-test Composite GitHub Action (offline header alignment)
+        id: action_header_test
+        uses: ./
+        with:
+          header-file: examples/sample_aligned_header.eml
+      - name: Self-test Composite GitHub Action (pre-flight SPF record)
+        id: action_preflight_test
+        uses: ./
+        with:
+          spf-record: "v=spf1 ip4:203.0.113.0/24 -all"
+          max-lookups: "10"
+      - name: Verify Action outputs
+        run: |
+          test "${{ steps.action_header_test.outputs.passed }}" = "true"
+          test "${{ steps.action_preflight_test.outputs.passed }}" = "true"

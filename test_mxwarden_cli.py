@@ -37,6 +37,30 @@ def test_all() -> None:
     res_good = audit_domain("clean.example", require_dmarc_enforce=True, resolver=lambda q: fake_zone.get(q, (3, [])))
     assert res_good["spf_status"] == "PASS" and res_good["dmarc_status"] == "PASS"
 
+    # Pre-flight proposed SPF record validation (DNS-as-Code PR gate, zero API key)
+    res_preflight_pass = audit_domain(
+        "",
+        max_lookups=10,
+        spf_record_override="v=spf1 ip4:203.0.113.0/24 -all",
+        resolver=lambda q: fake_zone.get(q, (3, [])),
+    )
+    assert res_preflight_pass["spf_status"] == "PASS" and res_preflight_pass["dmarc_status"] == "SKIP" and res_preflight_pass["preflight_override"] is True
+
+    res_preflight_fail = audit_domain(
+        "",
+        max_lookups=10,
+        spf_record_override="v=spf1 include:a.example include:b.example ~all",
+        resolver=lambda q: fake_zone.get(q, (3, [])),
+    )
+    assert res_preflight_fail["spf_status"] == "FAIL" and res_preflight_fail["spf_dns_lookups"] > 10
+
+    res_preflight_plus_all = audit_domain(
+        "",
+        spf_record_override="v=spf1 ip4:203.0.113.0/24 +all",
+        resolver=lambda q: fake_zone.get(q, (3, [])),
+    )
+    assert res_preflight_plus_all["spf_status"] == "FAIL" and res_preflight_plus_all["dangerous_plus_all"] is True
+
     hdr_trap = (
         "Return-Path: <bounces@sendgrid.net>\n"
         "Authentication-Results: mx.google.com; dkim=pass header.i=@sendgrid.info; spf=pass smtp.mailfrom=bounces@sendgrid.net\n"

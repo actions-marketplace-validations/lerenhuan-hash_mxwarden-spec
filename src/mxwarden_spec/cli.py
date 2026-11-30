@@ -132,12 +132,17 @@ def audit_domain(
     domain: str,
     max_lookups: int = 10,
     require_dmarc_enforce: bool = False,
+    spf_record_override: str | None = None,
     resolver: Callable[[str], tuple[int, list[str]]] | None = None,
 ) -> dict:
     resolve = resolver or query_txt_live
     d = domain.strip().lower().strip(".")
-    _, txts = resolve(d)
-    spfs = [t.strip() for t in txts if re.match(r"^v=spf1(?:\s|$)", t.strip(), re.I)]
+    if spf_record_override is not None:
+        raw_override = spf_record_override.strip()
+        spfs = [raw_override] if re.match(r"^v=spf1(?:\s|$)", raw_override, re.I) else []
+    else:
+        _, txts = resolve(d)
+        spfs = [t.strip() for t in txts if re.match(r"^v=spf1(?:\s|$)", t.strip(), re.I)]
     lookups = 0
     void_lookups = 0
     dangerous_plus_all = False
@@ -178,20 +183,27 @@ def audit_domain(
     if len(spfs) == 1:
         walk_spf(spfs[0], frozenset({d}))
 
-    _, dm_raw = resolve(f"_dmarc.{d}")
-    dmarc_txts = [t.strip() for t in dm_raw if re.match(r"^v=dmarc1(?:\s*;|$)", t.strip(), re.I)]
-    pol = "missing"
-    if len(dmarc_txts) > 1:
-        pol = "multiple_permerror"
-    elif len(dmarc_txts) == 1:
-        mp = re.search(r"(?:^|;)\s*p\s*=\s*([a-z]+)", dmarc_txts[0], re.I)
-        pol = mp.group(1).lower() if mp else "invalid"
+    if spf_record_override is not None and not d:
+        pol = "skipped_preflight"
+        dmarc_fail = False
+    else:
+        _, dm_raw = resolve(f"_dmarc.{d}")
+        dmarc_txts = [t.strip() for t in dm_raw if re.match(r"^v=dmarc1(?:\s*;|$)", t.strip(), re.I)]
+        pol = "missing"
+        if len(dmarc_txts) > 1:
+            pol = "multiple_permerror"
+        elif len(dmarc_txts) == 1:
+            mp = re.search(r"(?:^|;)\s*p\s*=\s*([a-z]+)", dmarc_txts[0], re.I)
+            pol = mp.group(1).lower() if mp else "invalid"
+        dmarc_fail = pol in ("missing", "invalid", "multiple_permerror") or (
+            require_dmarc_enforce and pol not in ("quarantine", "reject")
+        )
 
     spf_fail = (not spfs) or (len(spfs) > 1) or (lookups > max_lookups) or (void_lookups > 2) or dangerous_plus_all
-    dmarc_fail = pol in ("missing", "invalid", "multiple_permerror") or (require_dmarc_enforce and pol not in ("quarantine", "reject"))
 
     return {
-        "domain": d,
+        "domain": d or "(preflight-spf)",
+        "preflight_override": spf_record_override is not None,
         "spf_present": len(spfs) > 0,
         "multiple_spf_permerror": len(spfs) > 1,
         "dangerous_plus_all": dangerous_plus_all,
@@ -200,7 +212,7 @@ def audit_domain(
         "spf_limit": max_lookups,
         "spf_status": "FAIL" if spf_fail else ("WARN" if lookups >= max(1, max_lookups - 2) else "PASS"),
         "dmarc_policy": pol,
-        "dmarc_status": "FAIL" if dmarc_fail else ("PASS" if pol in ("quarantine", "reject") else "WARN"),
+        "dmarc_status": "SKIP" if pol == "skipped_preflight" else ("FAIL" if dmarc_fail else ("PASS" if pol in ("quarantine", "reject") else "WARN")),
     }
 
 
@@ -243,6 +255,7 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("domains", nargs="*", help="Domain(s) to audit (e.g. company.com)")
     ap.add_argument("--max-lookups", type=int, default=10, help="Fail if SPF DNS lookups exceed this ceiling (default: 10)")
     ap.add_argument("--require-dmarc-enforce", action="store_true", help="Fail unless DMARC is p=quarantine or p=reject")
+    ap.add_argument("--spf-record", type=str, default="", help="Pre-flight audit a proposed SPF TXT record before deploying DNS changes (zero API key)")
     ap.add_argument("--header-file", type=str, default="", help="Inspect an offline raw .eml / email header file for DMARC alignment")
     ap.add_argument("--json", action="store_true", help="Emit JSON output")
     args = ap.parse_args(argv)
@@ -257,14 +270,25 @@ def main(argv: list[str] | None = None) -> int:
             print(f"[Header Alignment: {st}] From={res['from_domain']} | Return-Path={res['return_path_domain']} (aligned={res['spf_aligned']}) | DKIM={res['dkim_pass_domains']} (aligned={res['dkim_aligned']})")
         return 0 if res["dmarc_overall_pass"] else 1
 
-    if not args.domains:
-        ap.print_help()
-        return 2
-
-    results = [
-        audit_domain(x, max_lookups=args.max_lookups, require_dmarc_enforce=args.require_dmarc_enforce)
-        for x in args.domains
-    ]
+    if args.spf_record:
+        target_domains = args.domains or [""]
+        results = [
+            audit_domain(
+                x,
+                max_lookups=args.max_lookups,
+                require_dmarc_enforce=args.require_dmarc_enforce,
+                spf_record_override=args.spf_record,
+            )
+            for x in target_domains
+        ]
+    else:
+        if not args.domains:
+            ap.print_help()
+            return 2
+        results = [
+            audit_domain(x, max_lookups=args.max_lookups, require_dmarc_enforce=args.require_dmarc_enforce)
+            for x in args.domains
+        ]
     if args.json:
         print(json.dumps(results, indent=2))
     else:

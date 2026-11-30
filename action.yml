@@ -1,0 +1,110 @@
+name: "MXWarden SPF & DMARC CI Gate"
+description: "Zero-dependency, zero-API-key RFC 7208 SPF 10-lookup ceiling, pre-flight SPF, DMARC & RFC 5322 header alignment gate."
+author: "MXWarden Engineering"
+branding:
+  icon: "shield"
+  color: "green"
+
+inputs:
+  domains:
+    description: "Space-separated domains to audit live DNS SPF/DMARC (e.g. 'example.com mail.example.com')"
+    required: false
+    default: ""
+  spf-record:
+    description: "Optional proposed SPF TXT record for pre-flight PR validation before deploying DNS changes"
+    required: false
+    default: ""
+  max-lookups:
+    description: "Maximum allowed RFC 7208 SPF DNS lookups (default: 10; set 9 for safety headroom)"
+    required: false
+    default: "10"
+  require-dmarc-enforce:
+    description: "Fail the workflow unless DMARC policy is p=quarantine or p=reject ('true' or 'false')"
+    required: false
+    default: "false"
+  header-file:
+    description: "Optional path to an offline .eml / raw email header file for RFC 5322 DMARC alignment audit"
+    required: false
+    default: ""
+
+outputs:
+  passed:
+    description: "'true' if all checks passed, 'false' otherwise"
+    value: ${{ steps.run-audit.outputs.passed }}
+  report-json:
+    description: "Compact JSON audit report"
+    value: ${{ steps.run-audit.outputs.report_json }}
+
+runs:
+  using: "composite"
+  steps:
+    - name: Run MXWarden zero-dependency email authentication gate
+      id: run-audit
+      shell: bash
+      env:
+        ACTION_SRC: ${{ github.action_path }}/src
+        INPUT_DOMAINS: ${{ inputs.domains }}
+        INPUT_SPF_RECORD: ${{ inputs.spf-record }}
+        INPUT_MAX_LOOKUPS: ${{ inputs.max-lookups }}
+        INPUT_REQUIRE_DMARC: ${{ inputs.require-dmarc-enforce }}
+        INPUT_HEADER_FILE: ${{ inputs.header-file }}
+      run: |
+        python3 - <<'PY'
+        import json, os, subprocess, sys
+
+        env = dict(os.environ)
+        env["PYTHONPATH"] = env["ACTION_SRC"] + (os.pathsep + env["PYTHONPATH"] if env.get("PYTHONPATH") else "")
+
+        cmd = [sys.executable, "-m", "mxwarden_spec.cli", "--json", "--max-lookups", env["INPUT_MAX_LOOKUPS"]]
+        if env["INPUT_REQUIRE_DMARC"].strip().lower() in ("1", "true", "yes"):
+            cmd.append("--require-dmarc-enforce")
+        if env["INPUT_HEADER_FILE"].strip():
+            cmd.extend(["--header-file", env["INPUT_HEADER_FILE"].strip()])
+        else:
+            if env["INPUT_SPF_RECORD"].strip():
+                cmd.extend(["--spf-record", env["INPUT_SPF_RECORD"].strip()])
+            domains = [d for d in env["INPUT_DOMAINS"].replace(",", " ").split() if d.strip()]
+            cmd.extend(domains)
+
+        proc = subprocess.run(cmd, env=env, capture_output=True, text=True)
+        out = proc.stdout.strip()
+        if proc.stderr.strip():
+            print(proc.stderr.strip(), file=sys.stderr)
+        print(out)
+
+        passed = proc.returncode == 0
+        gh_out = env.get("GITHUB_OUTPUT")
+        if gh_out:
+            compact = ""
+            try:
+                compact = json.dumps(json.loads(out), separators=(",", ":"))
+            except Exception:
+                compact = "{}"
+            with open(gh_out, "a", encoding="utf-8") as f:
+                f.write(f"passed={'true' if passed else 'false'}\n")
+                f.write(f"report_json={compact}\n")
+
+        summary_path = env.get("GITHUB_STEP_SUMMARY")
+        if summary_path and out:
+            try:
+                parsed = json.loads(out)
+                lines = ["### MXWarden SPF & DMARC CI Gate", ""]
+                if isinstance(parsed, list):
+                    lines.append("| Domain | SPF | Lookups | Void | DMARC | Policy |")
+                    lines.append("| :--- | :--- | :--- | :--- | :--- | :--- |")
+                    for r in parsed:
+                        lines.append(
+                            f"| `{r.get('domain')}` | **{r.get('spf_status')}** | {r.get('spf_dns_lookups')}/{r.get('spf_limit')} | {r.get('spf_void_lookups')} | **{r.get('dmarc_status')}** | `{r.get('dmarc_policy')}` |"
+                        )
+                elif isinstance(parsed, dict):
+                    st = "PASS" if parsed.get("dmarc_overall_pass") else "FAIL"
+                    lines.append(f"- **Header Alignment**: **{st}** (`From={parsed.get('from_domain')}`, `Return-Path={parsed.get('return_path_domain')}`, `SPF aligned={parsed.get('spf_aligned')}`, `DKIM aligned={parsed.get('dkim_aligned')}`)")
+                lines.append("")
+                lines.append("_Powered by zero-dependency [mxwarden-spec](https://github.com/lerenhuan-hash/mxwarden-spec) & [MXWarden](https://mxwarden.com/)._")
+                with open(summary_path, "a", encoding="utf-8") as sf:
+                    sf.write("\n".join(lines) + "\n")
+            except Exception:
+                pass
+
+        sys.exit(proc.returncode)
+        PY

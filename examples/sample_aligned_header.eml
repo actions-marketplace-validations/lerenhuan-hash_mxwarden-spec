@@ -1,0 +1,8 @@
+Return-Path: <bounces@rsend.example.com>
+Authentication-Results: mx.google.com;
+       dkim=pass header.i=@example.com header.s=selector1;
+       spf=pass smtp.mailfrom=bounces@rsend.example.com;
+       dmarc=pass (p=REJECT) header.from=example.com
+From: Billing <billing@example.com>
+To: customer@recipient.test
+Subject: Invoice #2026-1042
