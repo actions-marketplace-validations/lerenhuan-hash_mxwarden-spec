@@ -1,7 +1,7 @@
 {
   "name": "mxwarden-spec",
-  "version": "1.1.0",
-  "description": "Zero-dependency RFC 7208 SPF 10-lookup CI gate, DMARC policy & RFC 5322 email header alignment auditor",
+  "version": "1.2.0",
+  "description": "Zero-dependency RFC 7208 SPF 10-lookup CI gate, pre-flight SPF record checker, DMARC policy & RFC 5322 email header alignment auditor",
   "type": "module",
   "main": "./index.mjs",
   "exports": {
@@ -23,7 +23,9 @@
     "rfc7208",
     "rfc7489",
     "bimi",
-    "mta-sts"
+    "mta-sts",
+    "github-action",
+    "ci-gate"
   ],
   "author": "MXWarden Engineering <support@mxwarden.com>",
   "license": "MIT",

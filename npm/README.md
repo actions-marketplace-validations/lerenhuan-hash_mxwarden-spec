@@ -18,10 +18,11 @@ mxwarden-spec --header-file raw_email.eml
 ### Node.js (`npx`)
 ```bash
 npx mxwarden-spec company.com --max-lookups 9 --require-dmarc-enforce
+npx mxwarden-spec --spf-record "v=spf1 include:_spf.google.com ~all" --max-lookups 9
 npx mxwarden-spec --header-file raw_email.eml --json
 ```
 
-### GitHub Actions Cron / PR Gate
+### Zero-API-Key GitHub Action (PR & Scheduled Gate)
 ```yaml
 name: Domain Email Auth Gate
 on:
@@ -32,7 +33,11 @@ jobs:
   audit:
     runs-on: ubuntu-latest
     steps:
-      - run: npx mxwarden-spec yourcompany.com --max-lookups 9 --require-dmarc-enforce
+      - uses: lerenhuan-hash/mxwarden-spec@v1
+        with:
+          domains: "yourcompany.com"
+          max-lookups: "9"
+          require-dmarc-enforce: "true"
 ```
 
 ## Live Web Diagnostics & Free Browser Utilities

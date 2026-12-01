@@ -8,7 +8,7 @@
 
 Under **RFC 7208 Section 4.6.4**, every receiving mail server MUST enforce a hard ceiling of **10 DNS-querying mechanisms** per SPF evaluation, including **all recursively nested `include:` and `redirect=` hops**.
 
-When a domain reaches **11 lookups**, compliant receivers (Gmail, Microsoft 365 / Outlook, Yahoo, Proofpoint) immediately return **`SPF PermError`** — invalidating the entire SPF record even for primary corporate mail servers listed first.
+When a domain reaches **11 lookups**, compliant receivers (Gmail, Microsoft 365 / Outlook, Yahoo, and enterprise mail gateways) immediately return **`SPF PermError`** — invalidating the entire SPF record even for primary corporate mail servers listed first.
 
 ### Exact RFC 7208 Lookup Cost Table
 

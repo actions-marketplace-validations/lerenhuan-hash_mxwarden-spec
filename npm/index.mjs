@@ -113,6 +113,69 @@ export async function auditDomain(domain, opts = {}) {
   };
 }
 
+export async function auditSpfRecord(rawSpf, opts = {}) {
+  const maxLookups = opts.maxLookups ?? 10;
+  const resolve = opts.resolver || defaultTxtResolver;
+  const rec = String(rawSpf || "").trim();
+  const validPrefix = /^v=spf1(?:\s|$)/i.test(rec);
+  let lookups = 0;
+  let voidLookups = 0;
+  let dangerousPlusAll = false;
+
+  async function walk(r, stack) {
+    const tokens = r.trim().split(/\s+/).slice(1);
+    for (const tok of tokens) {
+      const tl = tok.toLowerCase();
+      if (tl === "+all" || tl === "all") {
+        dangerousPlusAll = true;
+        continue;
+      }
+      const m = tl.replace(/^[+\-~?]/, "");
+      if (m.startsWith("include:")) {
+        lookups += 1;
+        const inc = m.slice(8).replace(/\.+$/, "");
+        if (!stack.has(inc) && !inc.includes("%{") && stack.size < 12) {
+          const subRes = await resolve(inc);
+          if (subRes.rcode === 3 || !subRes.records.length) {
+            voidLookups += 1;
+          } else {
+            const subSpf = subRes.records.find((x) => /^v=spf1(?:\s|$)/i.test(x.trim()));
+            if (subSpf) {
+              const nextStack = new Set(stack);
+              nextStack.add(inc);
+              await walk(subSpf, nextStack);
+            }
+          }
+        }
+      } else if (tl.startsWith("redirect=")) {
+        lookups += 1;
+        const red = tl.split("=")[1]?.replace(/\.+$/, "") || "";
+        if (red && !stack.has(red) && !red.includes("%{") && stack.size < 12) {
+          const subRes = await resolve(red);
+          if (subRes.rcode === 3 || !subRes.records.length) voidLookups += 1;
+        }
+      } else if (m === "a" || m.startsWith("a:") || m.startsWith("a/") || m.startsWith("mx") || m.startsWith("ptr") || m.startsWith("exists:")) {
+        lookups += 1;
+      }
+    }
+  }
+
+  if (validPrefix) {
+    await walk(rec, new Set(["<draft>"]));
+  }
+  const fail = !validPrefix || lookups > maxLookups || voidLookups > 2 || dangerousPlusAll;
+  return {
+    mode: "spf_record_preflight",
+    spf_record: rec,
+    valid_prefix: validPrefix,
+    spf_dns_lookups: lookups,
+    spf_void_lookups: voidLookups,
+    spf_limit: maxLookups,
+    dangerous_plus_all: dangerousPlusAll,
+    spf_status: fail ? "FAIL" : lookups >= Math.max(1, maxLookups - 2) ? "WARN" : "PASS"
+  };
+}
+
 export function auditHeaderAlignment(rawHeaders) {
   const unfolded = String(rawHeaders || "").replace(/\r?\n[ \t]+/g, " ");
   const fromMatch = unfolded.match(/^From:.*?([a-z0-9._%+-]+@([a-z0-9.-]+\.[a-z]{2,}))/im);
