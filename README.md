@@ -3,6 +3,9 @@
 [![CI](https://github.com/lerenhuan-hash/mxwarden-spec/actions/workflows/ci.yml/badge.svg)](https://github.com/lerenhuan-hash/mxwarden-spec/actions/workflows/ci.yml)
 [![PyPI](https://img.shields.io/pypi/v/mxwarden-spec.svg)](https://pypi.org/project/mxwarden-spec/)
 [![npm](https://img.shields.io/npm/v/mxwarden-spec.svg)](https://www.npmjs.com/package/mxwarden-spec)
+[![Google Workspace](https://img.shields.io/badge/Google%20Workspace-Live-4285F4.svg)](https://workspace.google.com/marketplace/app/mxwarden_dns_auditor/38699287890)
+[![Firefox Add-on](https://img.shields.io/badge/Firefox%20AMO-v1.1.0%20Live-FF7139.svg)](https://addons.mozilla.org/en-US/firefox/addon/mxwarden-spf-dmarc-email-auth/)
+[![Edge Add-on](https://img.shields.io/badge/Edge%20Add--ons-Live-0078D7.svg)](https://microsoftedge.microsoft.com/addons/detail/mfffbefmocebnlgihbciiphbahclagfh)
 [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](./LICENSE)
 
 Prevent accidental corporate email outages in CI/CD before a new SaaS `include:` pushes your domain past RFC 7208's 10-DNS-lookup `PermError` ceiling, pre-flight proposed SPF records in Terraform/DNSControl PRs **with zero API keys**, or diagnose `SPF/DKIM Auth PASS + Alignment FAIL` header traps offline.
@@ -79,15 +82,17 @@ npx mxwarden-spec --header-file raw_email.eml --json
 
 ---
 
-## 4. Live Web Diagnostics, Browser Extension & Free Browser-Local Utilities
+## 4. Live Web Diagnostics, Official Add-ons & Free Browser-Local Utilities (16 Languages)
 
-Need automatic 15-minute Anycast CIDR-tree SPF compression, calm 3-Bucket DMARC RUA monitoring, 1-click Hosted MTA-STS, or white-label MSP executive PDFs?
-- [MXWarden 1-Second Recursive Scanner & Header X-Ray](https://mxwarden.com/)
+Need zero-body disposable SMTP test inboxes (in-RAM DKIM `bh=` verification discarded in `0ms`), passive RUA custom DKIM selector & shadow-subdomain discovery, actionable RFC 8460 TLS-RPT prescriptions, automatic 15-minute Anycast CIDR-tree SPF compression, 50-domain parked lockdown (BIND / Terraform), or flat-rate unlimited-volume DMARC monitoring with white-label MSP PDF reports?
+- [MXWarden 1-Second Recursive Scanner, Zero-Body Test Inbox & Header X-Ray](https://mxwarden.com/)
+- [MXWarden DNS Auditor for Google Sheets (Google Workspace Marketplace)](https://workspace.google.com/marketplace/app/mxwarden_dns_auditor/38699287890)
+- [MXWarden Firefox Add-on (Mozilla AMO)](https://addons.mozilla.org/en-US/firefox/addon/mxwarden-spf-dmarc-email-auth/)
 - [MXWarden Microsoft Edge Extension](https://microsoftedge.microsoft.com/addons/detail/mfffbefmocebnlgihbciiphbahclagfh)
 - [Free Browser-Local BIMI SVG Tiny 1.2 PS Converter](https://mxwarden.com/tools/bimi-svg-tiny-ps-converter)
 - [Free Browser-Local DMARC `.xml`/`.gz`/`.zip` Report Reader](https://mxwarden.com/tools/dmarc-xml-report-reader)
 - [Free SMTP 550 Bounce Error Decoder](https://mxwarden.com/tools/smtp-bounce-error-decoder)
-- [Free Parked-Domain Anti-Spoofing Lockdown Generator](https://mxwarden.com/tools/parked-domain-lockdown-generator)
+- [Free Bulk Parked-Domain Anti-Spoofing Lockdown Generator (BIND & Terraform)](https://mxwarden.com/tools/parked-domain-lockdown-generator)
 - [Complete Technical Specification (`/llms-full.txt`)](https://mxwarden.com/llms-full.txt)
 
 ## License
